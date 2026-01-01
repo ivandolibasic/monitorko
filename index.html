@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+    <meta charset="UTF-8">
+    <title>Monitorko</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Poppins', sans-serif; background-color:#0f111a; color:white; }
+        .card { background: linear-gradient(145deg,#1f2230,#292d44); border-radius:18px; box-shadow:0 0 20px rgba(0,0,0,0.5); padding:1.5rem; transition: box-shadow 0.3s, transform 0.2s; }
+        .card:hover { box-shadow:0 0 40px rgba(13,110,253,0.6); transform:translateY(-3px); }
+        .sidebar-btn.active { background-color:#0d6efd; color:white; border-radius:8px; }
+        .sidebar-btn { font-weight:500; transition:0.2s; }
+        .sidebar-btn {
+            font-weight: 500;
+            transition: background-color 0.2s, transform 0.15s, box-shadow 0.2s;
+            border-radius: 8px;
+        }
+        .sidebar-btn:hover {
+            background-color: rgba(13, 110, 253, 0.15);
+            transform: translateX(4px);
+            box-shadow: inset 4px 0 0 #0d6efd;
+        }
+        .sidebar-btn.active {
+            background-color: #0d6efd;
+            color: white;
+            box-shadow: inset 4px 0 0 #ffffff;
+        }
+        #loglist::-webkit-scrollbar { width:8px; }
+        #loglist::-webkit-scrollbar-track { background:#12131f; }
+        #loglist::-webkit-scrollbar-thumb { background:linear-gradient(180deg,#0d6efd,#6c63ff); border-radius:4px; }
+        #loglist li:hover { background:rgba(13,110,253,0.2); }
+        h1,h2{ font-weight:700; }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+    <aside class="w-72 flex flex-col p-6 border-r border-gray-700 bg-gradient-to-b from-[#1b1d2b] to-[#272b3c] backdrop-blur-md">
+        <h1 class="text-3xl mb-10" style="color:#0d6efd;">Monitorko</h1>
+        <button onclick="show('graphs', this)" class="sidebar-btn mb-3 py-2 px-3 text-left">Grafovi</button>
+        <button onclick="show('metrics', this)" class="sidebar-btn mb-3 py-2 px-3 text-left">Metrike</button>
+        <button onclick="show('logs', this)" class="sidebar-btn py-2 px-3 text-left">Logovi</button>
+    </aside>
+
+    <main class="flex-1 overflow-auto p-8 space-y-8">
+        <div id="graphs" class="space-y-6">
+            <h2 class="text-3xl mb-2" style="color:#0d6efd;">IoT senzori</h2>
+            <div class="card mx-auto w-full max-w-6xl p-6">
+                <div style="position: relative; height:400px; width:100%;">
+                    <canvas id="iotChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div id="metrics" class="hidden space-y-6">
+            <h2 class="text-3xl mb-2" style="color:#0d6efd;">Metrike klastera</h2>
+            <div id="cluster" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
+        </div>
+
+        <div id="logs" class="hidden space-y-4">
+            <h2 class="text-3xl flex justify-between items-center mb-2" style="color:#0d6efd;">
+                Logovi
+                <button id="downloadBtn" class="px-5 py-2 bg-gradient-to-r from-[#0d6efd] to-[#6c63ff] text-white font-semibold rounded-lg shadow hover:opacity-80 transition">Preuzmi logove</button>
+            </h2>
+            <ul id="loglist" class="bg-[#1f2230] rounded-xl p-4 h-96 overflow-y-scroll text-sm"></ul>
+        </div>
+    </main>
+    
+    <script>
+        // Sidebar
+        let activeBtn = document.querySelector(".sidebar-btn");
+        function show(id, btn) {
+            ["graphs", "metrics", "logs"].forEach(x => document.getElementById(x).classList.add("hidden"));
+            document.getElementById(id).classList.remove("hidden");
+            if (activeBtn) activeBtn.classList.remove("active");
+            btn.classList.add("active");
+            activeBtn = btn;
+        }
+
+        // Chart.js
+        const ctx = document.getElementById("iotChart").getContext("2d");
+        const gradientTemp = ctx.createLinearGradient(0,0,0,400);
+        gradientTemp.addColorStop(0,'rgba(255,99,132,0.4)');
+        gradientTemp.addColorStop(1,'rgba(255,99,132,0.05)');
+        const gradientHum = ctx.createLinearGradient(0,0,0,400);
+        gradientHum.addColorStop(0,'rgba(54,162,235,0.4)');
+        gradientHum.addColorStop(1,'rgba(54,162,235,0.05)');
+
+        const iotChart = new Chart(ctx, {
+            type:'line',
+            data:{labels:[], datasets:[
+                { label:'Temperatura', data:[], borderColor:'rgba(255,99,132,0.9)', backgroundColor:gradientTemp, tension:0.3, pointRadius:4, pointHoverRadius:6 },
+                { label:'Vlažnost', data:[], borderColor:'rgba(54,162,235,0.9)', backgroundColor:gradientHum, tension:0.3, pointRadius:4, pointHoverRadius:6 }
+            ]},
+            options: {
+                responsive:true,
+                maintainAspectRatio:false,
+                layout:{ padding:20 },
+                scales:{
+                    x:{ grid:{color:'#2a2c3a'}, ticks:{color:'#ffffff', font:{size:12}}, title:{display:true, text:'Vrijeme', color:'#ffffff', font:{size:14}} },
+                    y:{ grid:{color:'#2a2c3a'}, ticks:{color:'#ffffff', font:{size:12}}, min:0, max:100, title:{display:true, text:'Amplituda', color:'#ffffff', font:{size:14}} }
+                },
+                plugins:{ legend:{labels:{color:'#ffffff', font:{size:14}}}, tooltip:{mode:'index', intersect:false, bodyFont:{size:12}, titleFont:{size:13}} }
+            }
+        });
+
+        function updateChart(data) {
+            const labels = data.map(d =>
+                new Date(d.ts * 1000).toLocaleTimeString('hr-HR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                })
+            );
+            iotChart.data.labels = labels;
+            iotChart.data.datasets[0].data = data.map(d => d.temperature);
+            iotChart.data.datasets[1].data = data.map(d => d.humidity);
+            iotChart.update();
+        }
+
+        // Metrics
+        function initMetrics(nodes) {
+            const c = document.getElementById("cluster");
+            Object.entries(nodes).forEach(([n,v]) => {
+                const div = document.createElement("div");
+                div.className = "card";
+                div.id = `node-${n}`;
+                div.innerHTML = `
+                <h3 class="font-bold text-[#0d6efd] mb-2">${n}</h3>
+                <p>💻 CPU: <span class="cpu font-semibold text-red-400">${v.cpu}%</span></p>
+                <p>🧠 RAM: <span class="ram font-semibold text-blue-400">${v.ram}%</span></p>
+                <p>💾 Disk: <span class="disk font-semibold text-green-400">${v.disk}%</span></p>
+                <p>⏱ Latency: <span class="latency font-semibold text-yellow-400">${v.latency} ms</span></p>
+                <p>⚡Throughput: <span class="throughput font-semibold text-purple-400">${v.throughput} msg/s</span></p>
+                `;
+                c.appendChild(div);
+            });
+        }
+
+        function updateMetrics(nodes) {
+            Object.entries(nodes).forEach(([n,v]) => {
+                const div = document.getElementById(`node-${n}`);
+                if (div) {
+                    div.querySelector(".cpu").textContent=`${v.cpu}%`;
+                    div.querySelector(".ram").textContent=`${v.ram}%`;
+                    div.querySelector(".disk").textContent=`${v.disk}%`;
+                    div.querySelector(".latency").textContent=`${v.latency} ms`;
+                    div.querySelector(".throughput").textContent=`${v.throughput} msg/s`;
+                }
+            });
+        }
+
+        // WebSocket
+        let logsData = [];
+        function connectWS() {
+            const ws = new WebSocket("ws://127.0.0.1:8000/ws");
+            ws.onopen = () => console.log("WS connected");
+            ws.onclose = () => setTimeout(connectWS, 2000);
+
+            ws.onmessage = e => {
+                const msg = JSON.parse(e.data);
+                updateChart(msg.iot.slice(-30));
+
+                if (document.getElementById("cluster").children.length === 0){ initMetrics(msg.cluster); }
+                updateMetrics(msg.cluster);
+
+                logsData = msg.logs;
+                const l = document.getElementById("loglist");
+                l.innerHTML = "";
+                msg.logs.slice(-50).forEach(x => {
+                    const li = document.createElement("li");
+                    li.textContent = x;
+                    li.classList.add("py-1", "border-b", "border-[#2a2c3a]");
+                    l.appendChild(li);
+                });
+                l.scrollTop = l.scrollHeight;
+            };
+        }
+        connectWS();
+
+        // Download logs
+        document.getElementById("downloadBtn").addEventListener("click", ()=> {
+            if (logsData.length === 0) return;
+            const blob = new Blob([logsData.join("\n")], {type:"text/plain"});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `logovi_${new Date().toISOString().replace(/[:.]/g,'-')}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+    </script>
+</body>
+</html>
